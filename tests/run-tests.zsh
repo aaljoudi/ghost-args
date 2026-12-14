@@ -135,6 +135,12 @@ assert_equal '' "$POSTDISPLAY" 'rejects terminal control characters in comments'
 printf '#!/bin/sh\n# ./different-name <first>\n' > "$temp_dir/hint-script"
 update_for "$temp_dir/hint-script"
 assert_equal '' "$POSTDISPLAY" 'ignores usage for another command'
+printf '#!/bin/sh\n# ./hint-script <only>' > "$temp_dir/hint-script"
+update_for "$temp_dir/hint-script"
+assert_equal ' <only>' "$POSTDISPLAY" 'supports a usage comment without a final newline'
+{ printf '#!'; head -c 200000 /dev/zero | tr '\0' x; printf '\n# ./hint-script <late>\n' } > "$temp_dir/hint-script"
+update_for "$temp_dir/hint-script"
+assert_equal '' "$POSTDISPLAY" 'reads only a bounded prefix of large executables'
 update_for "$script \$(touch $temp_dir/should-not-exist)"
 assert_equal ' <second> <third>' "$POSTDISPLAY" 'counts a substitution without executing it'
 assert_equal 'no' "$([[ -e "$temp_dir/should-not-exist" ]] && print yes || print no)" 'never executes command substitutions'

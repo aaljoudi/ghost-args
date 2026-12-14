@@ -18,6 +18,8 @@ if [ -z "${ZSH_VERSION:-}" ]; then
     return 1
 fi
 
+zmodload -F zsh/system b:sysread
+
 typeset -g SCRIPT_ARG_HINT_STYLE="${SCRIPT_ARG_HINT_STYLE:-fg=8}"
 typeset -g _SCRIPT_ARG_HINT_LAST_TEXT=""
 typeset -g _SCRIPT_ARG_HINT_LAST_HIGHLIGHT=""
@@ -132,12 +134,12 @@ _script_arg_hint_update() {
     # The typed command itself must be a real executable file.
     [[ -n "$cmd_path" && -f "$cmd_path" && -r "$cmd_path" && -x "$cmd_path" ]] || return 0
 
-    # Read exactly the first two lines without launching sed/head on every keypress.
-    local first_line second_line
-    {
-        IFS= read -r first_line || [[ -n "$first_line" ]] || return 0
-        IFS= read -r second_line || [[ -n "$second_line" ]] || return 0
-    } < "$cmd_path"
+    # Read one bounded block without launching sed/head on every keypress.
+    # Line-by-line reads would scan an entire binary that lacks early newlines.
+    local file_head second_line
+    sysread -s 4096 file_head < "$cmd_path" 2>/dev/null || return 0
+    [[ "$file_head" == *$'\n'* ]] || return 0
+    second_line="${${file_head#*$'\n'}%%$'\n'*}"
 
     # A CRLF file leaves the carriage return on the value returned by read.
     second_line="${second_line%$'\r'}"
