@@ -20,12 +20,12 @@ Hints appear as dim ghost text as you type. They never become part of your comma
 ## ⚡ Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/aaljoudi/ghost-args/a7e2dd3d0204eef00105dd1b335e7508e3a19321/install.sh | GHOST_ARGS_REF=a7e2dd3d0204eef00105dd1b335e7508e3a19321 sh
+curl -fsSL https://raw.githubusercontent.com/aaljoudi/ghost-args/v0.1.0/install.sh | GHOST_ARGS_REF=v0.1.0 sh
 exec zsh
 ```
 
 **Zsh 5.3+ · macOS & Linux · No sudo or runtime dependencies.**
-Your `.zshrc` is backed up automatically. The command is pinned to a reviewed commit; to update, rerun the install command from the latest README.
+Your `.zshrc` is backed up automatically. The command installs the latest release; to update, rerun the install command from the current README.
 
 ## ✨ Use it
 
@@ -52,7 +52,7 @@ SCRIPT_ARG_HINT_STYLE='fg=cyan'  # default: fg=8 (gray)
 ## 🧹 Uninstall
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/aaljoudi/ghost-args/a7e2dd3d0204eef00105dd1b335e7508e3a19321/install.sh | sh -s -- uninstall
+curl -fsSL https://raw.githubusercontent.com/aaljoudi/ghost-args/v0.1.0/install.sh | sh -s -- uninstall
 exec zsh
 ```
 
