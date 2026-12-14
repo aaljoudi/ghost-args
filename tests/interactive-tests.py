@@ -65,11 +65,13 @@ with tempfile.TemporaryDirectory(prefix="ghost-args-pty-") as home:
                     return output
         raise AssertionError(f"Missing {fragment!r} in terminal output: {output!r}")
 
-    def assert_state(buffer, hint):
-        deadline = time.monotonic() + 0.25
+    def drain(seconds):
+        deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             if select.select([fd], [], [], 0.01)[0]:
                 os.read(fd, 65536)
+
+    def probe():
         snapshot.unlink(missing_ok=True)
         send("\x18\x07")
         deadline = time.monotonic() + 5
@@ -77,14 +79,21 @@ with tempfile.TemporaryDirectory(prefix="ghost-args-pty-") as home:
             if snapshot.exists():
                 lines = snapshot.read_text().splitlines()
                 if len(lines) == 2:
-                    assert lines == [buffer, hint], lines
-                    return
-            if select.select([fd], [], [], 0.01)[0]:
-                os.read(fd, 65536)
-        output = b""
-        while select.select([fd], [], [], 0)[0]:
-            output += os.read(fd, 65536)
-        raise AssertionError(f"ZLE state probe did not finish: {output!r}")
+                    return lines
+            drain(0.01)
+        raise AssertionError("ZLE state probe did not finish")
+
+    def assert_state(buffer, hint, timeout=5):
+        # Asynchronous suggestions can arrive late on slow CI runners, so poll
+        # until the expected state appears instead of sampling once.
+        deadline = time.monotonic() + timeout
+        drain(0.25)
+        while True:
+            lines = probe()
+            if lines == [buffer, hint] or time.monotonic() >= deadline:
+                break
+            drain(0.1)
+        assert lines == [buffer, hint], lines
 
     try:
         # Shell quoting without interpolating executable shell expressions.
