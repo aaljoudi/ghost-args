@@ -15,9 +15,9 @@ Argument hints for Zsh, made by [Abdulrahman Aljoudi (@aaljoudi)](https://github
 
 ![Ghost Args automatically showing argument hints while typing](assets/demo.gif)
 
-[![Ghost Args launch video: play the 22-second video with sound](assets/launch-video.jpg)](assets/launch-video.mp4)
+[![Ghost Args launch video: play the 22-second video with sound](assets/launch-video.jpg)](https://github.com/aaljoudi/ghost-args/raw/main/assets/launch-video.mp4)
 
-<p align="center"><a href="assets/launch-video.mp4">▶ Watch the 22-second launch video (with sound)</a></p>
+<p align="center"><a href="https://github.com/aaljoudi/ghost-args/raw/main/assets/launch-video.mp4">▶ Watch the 22-second launch video (MP4, with sound)</a></p>
 
 Hints appear as dim ghost text as you type. They never become part of your command.
 
