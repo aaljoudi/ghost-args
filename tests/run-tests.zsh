@@ -85,6 +85,23 @@ assert_equal ' <second> <third>' "$POSTDISPLAY" 'ignores a file-descriptor redir
 update_for "> output.log $script alpha"
 assert_equal ' <second> <third>' "$POSTDISPLAY" 'supports a redirection before the executable'
 
+update_for "sudo $script alpha"
+assert_equal ' <second> <third>' "$POSTDISPLAY" 'skips a sudo prefix'
+
+update_for "sudo -E env MODE=test nohup $script"
+assert_equal ' <first> <second> <third>' "$POSTDISPLAY" 'skips stacked prefixes, their options, and assignments'
+
+update_for "time $script alpha beta"
+assert_equal ' <third>' "$POSTDISPLAY" 'skips a time prefix'
+
+update_for "sudo"
+assert_equal '' "$POSTDISPLAY" 'shows nothing for a prefix alone'
+
+REPLY=user-value
+reply=(user values)
+update_for "$script"
+assert_equal 'user-value|user values' "$REPLY|$reply" 'leaves global reply variables untouched'
+
 BUFFER=$script
 CURSOR=${#BUFFER}
 POSTDISPLAY=' other-plugin'
@@ -150,5 +167,32 @@ update_for "$script ';'"
 assert_equal ' <second> <third>' "$POSTDISPLAY" 'quoted operators are arguments'
 update_for "$script alpha "
 assert_equal ' <second> <third>' "$POSTDISPLAY" 'trailing space does not add an argument'
+
+check() {
+    local output
+    output=$(ghost-args-check "$@" 2>&1) && print -r -- "ok: $output" || print -r -- "$output"
+}
+assert_equal "ok: $script <first> <second> <third>" "$(check "$script")" 'check reports the hint'
+assert_equal "ghost-args: $temp_dir/missing: $temp_dir/missing does not exist" \
+    "$(check "$temp_dir/missing")" 'check reports a missing file'
+printf '#!/bin/sh\n# ./hint-script <first>\n' > "$temp_dir/hint-script"
+chmod -x "$temp_dir/hint-script"
+assert_equal "ghost-args: $temp_dir/hint-script: $temp_dir/hint-script is not executable; run: chmod +x $temp_dir/hint-script" \
+    "$(check "$temp_dir/hint-script")" 'check suggests chmod'
+chmod +x "$temp_dir/hint-script"
+printf '#!/bin/sh\necho hi\n' > "$temp_dir/hint-script"
+assert_equal "ghost-args: $temp_dir/hint-script: line 2 is not a # usage comment" \
+    "$(check "$temp_dir/hint-script")" 'check reports a missing usage comment'
+printf '#!/bin/sh\n# usage notes\n' > "$temp_dir/hint-script"
+assert_equal "ghost-args: $temp_dir/hint-script: line 2 needs a command name followed by <placeholders>, e.g. # ./hint-script <name>" \
+    "$(check "$temp_dir/hint-script")" 'check reports missing placeholders'
+printf '#!/bin/sh\n# ./other <first>\n' > "$temp_dir/hint-script"
+assert_equal "ghost-args: $temp_dir/hint-script: line 2 documents ./other, not hint-script" \
+    "$(check "$temp_dir/hint-script")" 'check reports a name mismatch'
+assert_equal 'ghost-args: not-a-real-command-for-ghost-args: not an executable file on PATH' \
+    "$(check not-a-real-command-for-ghost-args)" 'check reports an unknown command'
+
+assert_equal 'yes' "$(zsh -fc 'source "$1/ghost-args.plugin.zsh" && (( $+functions[_script_arg_hint_update] )) && print yes' _ "$project_dir")" \
+    'plugin-manager entry point loads the plugin'
 
 print -r -- "PASS: $tests_run assertions"

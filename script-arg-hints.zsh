@@ -68,6 +68,96 @@ _script_arg_hint_is_redirection() {
     esac
 }
 
+# Load the usage metadata an executable documents on line 2.
+# On success, set reply to its placeholders. On failure, set REPLY to the
+# reason, which ghost-args-check reports. Never executes or evaluates the file.
+_script_arg_hint_read_usage() {
+    emulate -L zsh
+    setopt extendedglob
+    local cmd=$1 cmd_path=$1
+    reply=()
+
+    # Resolve the two ways users commonly invoke a script without spelling a
+    # literal path: ~/relative/path and a command found through PATH. Avoid
+    # eval-style expansion here; command text must never be executed by a
+    # redraw hook.
+    if [[ "$cmd" == '~/'* ]]; then
+        cmd_path="$HOME/${cmd#\~/}"
+    elif [[ "$cmd" != */* ]]; then
+        cmd_path="${commands[$cmd]-}"
+        [[ -n "$cmd_path" ]] || { REPLY="not an executable file on PATH"; return 1 }
+    fi
+    [[ -e "$cmd_path" ]] || { REPLY="$cmd_path does not exist"; return 1 }
+    [[ -f "$cmd_path" ]] || { REPLY="$cmd_path is not a regular file"; return 1 }
+    [[ -r "$cmd_path" ]] || { REPLY="$cmd_path is not readable"; return 1 }
+    [[ -x "$cmd_path" ]] || { REPLY="$cmd_path is not executable; run: chmod +x ${(q-)cmd_path}"; return 1 }
+
+    # Read one bounded block without launching sed/head on every keypress.
+    # Line-by-line reads would scan an entire binary that lacks early newlines.
+    local file_head second_line
+    sysread -s 4096 file_head < "$cmd_path" 2>/dev/null || { REPLY="$cmd_path could not be read"; return 1 }
+    [[ "$file_head" == *$'\n'* ]] || { REPLY="$cmd_path has no line 2 within its first 4 KiB"; return 1 }
+    second_line="${${file_head#*$'\n'}%%$'\n'*}"
+
+    # Tolerate CRLF line endings and indentation.
+    second_line="${second_line%$'\r'}"
+    second_line="${second_line##[[:space:]]#}"
+
+    [[ "$second_line" == \#* ]] || { REPLY="line 2 is not a # usage comment"; return 1 }
+
+    # Remove "#" and whitespace immediately after it.
+    local usage="${second_line#\#}"
+    usage="${usage##[[:space:]]#}"
+
+    # Usage comments are untrusted file content: never render terminal controls.
+    [[ "$usage" != *[[:cntrl:]]* ]] || { REPLY="line 2 contains control characters"; return 1 }
+
+    # The specification format is intentionally simple:
+    #   ./run <testName> <numIterations> <outFile>
+    #
+    # Split on whitespace rather than shell operators, because <name>
+    # is documentation syntax here, not input-redirection syntax.
+    local -a usage_words
+    usage_words=(${=usage})
+
+    # Locate the first placeholder instead of assuming the command occupies a
+    # single whitespace-delimited word. This lets a quoted executable path (or
+    # its basename in the usage comment) contain spaces.
+    local -i first_arg=${usage_words[(i)\<*]}
+    (( first_arg > 1 && first_arg <= ${#usage_words} )) || {
+        REPLY="line 2 needs a command name followed by <placeholders>, e.g. # ./${cmd:t} <name>"
+        return 1
+    }
+
+    # Make sure the usage comment refers to this script by comparing the final
+    # path component, so ./run, run, and /abs/path/run all match.
+    local documented_cmd="${(Q)${(j: :)usage_words[1,first_arg - 1]}}"
+    [[ "${documented_cmd:t}" == "${cmd:t}" || "${documented_cmd:t}" == "${cmd_path:t}" ]] || {
+        REPLY="line 2 documents ${documented_cmd}, not ${cmd:t}"
+        return 1
+    }
+
+    reply=("${(@)usage_words[first_arg,-1]}")
+}
+
+# Explain the hint a command would get, or why it gets none.
+#   ghost-args-check ./run
+ghost-args-check() {
+    emulate -L zsh
+    if (( $# != 1 )); then
+        print -u2 -r -- "Usage: ghost-args-check <command>"
+        return 2
+    fi
+    local REPLY
+    local -a reply
+    if _script_arg_hint_read_usage "$1"; then
+        print -r -- "$1 ${(j: :)reply}"
+    else
+        print -u2 -r -- "ghost-args: $1: $REPLY"
+        return 1
+    fi
+}
+
 _script_arg_hint_update() {
     emulate -L zsh
     setopt extendedglob
@@ -101,15 +191,22 @@ _script_arg_hint_update() {
 
     (( command_start <= ${#words} )) || return 0
 
-    # Permit environment assignments and redirections immediately before the
-    # executable. A redirection consumes the following lexer token as its
-    # target.
+    # Permit environment assignments, redirections, and command prefixes such
+    # as sudo or env before the executable. A redirection consumes the
+    # following lexer token as its target. A prefix's options (sudo -E) are
+    # skipped; option values (sudo -u user) are not modeled.
+    local -i after_prefix=0
     while (( command_start <= ${#words} )); do
         local candidate="${(Q)words[command_start]}"
         if [[ "$candidate" == [A-Za-z_][A-Za-z0-9_]#=* ]]; then
             (( ++command_start ))
         elif _script_arg_hint_is_redirection "${words[command_start]}"; then
             (( command_start += 2 ))
+        elif [[ "$candidate" == (sudo|doas|env|command|exec|nohup|nice|time|noglob|nocorrect) ]]; then
+            (( ++command_start ))
+            after_prefix=1
+        elif (( after_prefix )) && [[ "$candidate" == -* ]]; then
+            (( ++command_start ))
         else
             break
         fi
@@ -120,74 +217,11 @@ _script_arg_hint_update() {
     # Remove shell quoting from the command token.
     local cmd="${(Q)words[command_start]}"
 
-    # Resolve the two ways users commonly invoke a script without spelling a
-    # literal path: ~/relative/path and a command found through PATH. Avoid
-    # eval-style expansion here; command text must never be executed by a
-    # redraw hook.
-    local cmd_path="$cmd"
-    if [[ "$cmd" == '~/'* ]]; then
-        cmd_path="$HOME/${cmd#\~/}"
-    elif [[ "$cmd" != */* ]]; then
-        cmd_path="${commands[$cmd]-}"
-    fi
-
-    # The typed command itself must be a real executable file.
-    [[ -n "$cmd_path" && -f "$cmd_path" && -r "$cmd_path" && -x "$cmd_path" ]] || return 0
-
-    # Read one bounded block without launching sed/head on every keypress.
-    # Line-by-line reads would scan an entire binary that lacks early newlines.
-    local file_head second_line
-    sysread -s 4096 file_head < "$cmd_path" 2>/dev/null || return 0
-    [[ "$file_head" == *$'\n'* ]] || return 0
-    second_line="${${file_head#*$'\n'}%%$'\n'*}"
-
-    # A CRLF file leaves the carriage return on the value returned by read.
-    second_line="${second_line%$'\r'}"
-
-    # Trim leading whitespace from line 2.
-    second_line="${second_line##[[:space:]]#}"
-
-    # Line 2 must be a comment.
-    [[ "$second_line" == \#* ]] || return 0
-
-    # Remove "#" and whitespace immediately after it.
-    local usage="${second_line#\#}"
-    usage="${usage##[[:space:]]#}"
-
-    [[ -n "$usage" ]] || return 0
-
-    # Usage comments are untrusted file content: never render terminal controls.
-    [[ "$usage" != *[[:cntrl:]]* ]] || return 0
-
-    # The specification format is intentionally simple:
-    #   ./run <testName> <numIterations> <outFile>
-    #
-    # Split on whitespace rather than shell operators, because <name>
-    # is documentation syntax here, not input-redirection syntax.
-    local -a usage_words
-    usage_words=(${=usage})
-
-    # Locate the first placeholder instead of assuming the command occupies a
-    # single whitespace-delimited word. This lets a quoted executable path (or
-    # its basename in the usage comment) contain spaces.
-    local -i first_arg=0
-    for (( i = 1; i <= ${#usage_words}; ++i )); do
-        if [[ "${usage_words[i]}" == '<'* ]]; then
-            first_arg=$i
-            break
-        fi
-    done
-    (( first_arg > 1 )) || return 0
-
-    # Make sure the usage comment refers to this script.
-    # Comparing the final path component allows:
-    #   typed:   ./run
-    #   comment: ./run
-    # and also permits an absolute path to the same-named script.
-    local documented_cmd="${(j: :)usage_words[1,$(( first_arg - 1 ))]}"
-    documented_cmd="${(Q)documented_cmd}"
-    [[ "${documented_cmd:t}" == "${cmd:t}" ||
-       "${documented_cmd:t}" == "${cmd_path:t}" ]] || return 0
+    # Keep the loader's results out of the user's global reply variables.
+    local REPLY
+    local -a reply placeholders
+    _script_arg_hint_read_usage "$cmd" || return 0
+    placeholders=("${reply[@]}")
 
     # Count real arguments after the command, excluding redirection operators
     # and their targets wherever they occur in the simple command.
@@ -199,25 +233,12 @@ _script_arg_hint_update() {
             (( ++entered_args ))
         fi
     done
-    local -i documented_args=$(( ${#usage_words} - first_arg + 1 ))
 
-    # Nothing left to hint.
-    (( entered_args < documented_args )) || return 0
-
-    # Build the remaining placeholders.
-    #
-    # Example:
-    #   usage:  ./run <testName> <numIterations> <outFile>
-    #   buffer: ./run pizza
-    #
-    # entered_args = 1, so show:
-    #   <numIterations> <outFile>
-    local -a remaining
-    for (( i = first_arg + entered_args; i <= ${#usage_words}; ++i )); do
-        remaining+=("${usage_words[i]}")
-    done
-
-    local hint=" ${(j: :)remaining}"
+    # Show the placeholders that remain. For example, with the usage
+    # "./run <testName> <numIterations> <outFile>" and the buffer
+    # "./run pizza", show " <numIterations> <outFile>".
+    (( entered_args < ${#placeholders} )) || return 0
+    local hint=" ${(j: :)placeholders[entered_args + 1,-1]}"
 
     # Usage hints take priority over history suggestions for this command only.
     # Remove the autosuggestion's highlight before taking over shared display.
