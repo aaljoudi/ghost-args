@@ -6,13 +6,13 @@
 
 **ZIP download:** choose **Code → Download ZIP** on GitHub, extract it, then run `sh install.sh` and `exec zsh` from the extracted folder.
 
-**Pinned release:** after a release tag has been published, use that tag in both places:
+**Pinned release:** once a release tag is published, use that tag in both places:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/aaljoudi/ghost-args/v0.1.0/install.sh | GHOST_ARGS_REF=v0.1.0 sh
 ```
 
-The quick installer follows `main`. To review it first, download `install.sh`, inspect it, then run `sh install.sh`.
+The README command pins both the installer and the plugin to one reviewed commit. To follow `main` instead, run `curl -fsSL https://raw.githubusercontent.com/aaljoudi/ghost-args/main/install.sh | sh`. To review the installer first, download `install.sh`, inspect it, then run `sh install.sh`.
 
 Installation uses `${XDG_DATA_HOME:-$HOME/.local/share}/ghost-args` and adds a managed source block to `${ZDOTDIR:-$HOME}/.zshrc`. Existing startup files receive uniquely named backups. Repeating installation updates the plugin without duplicating the source block.
 

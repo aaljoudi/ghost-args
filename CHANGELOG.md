@@ -5,6 +5,8 @@
 - Refresh hints automatically alongside `zsh-autosuggestions`, including asynchronous responses and matching command history.
 - Prevent suggestion acceptance from inserting argument placeholders into commands.
 - Add interactive regression coverage for both plugin load orders.
+- Read at most 4 KiB of a typed executable per redraw, so large binaries on `PATH` no longer slow typing.
+- Pin the README installer and the plugin it downloads to the same reviewed commit.
 
 ## 0.1.0
 
