@@ -16,6 +16,6 @@ The runtime requires Zsh; Python 3 is only used for the interactive terminal tes
 
 Keep redraw hooks lightweight. Never evaluate the typed command, expand shell substitutions, execute inspected scripts, or render control characters from usage comments. Preserve unrelated startup configuration and normal history suggestions for commands without usage hints.
 
-For changes to parsing or installation, add regression coverage. CI runs on Linux and macOS. Update the README and changelog when user-visible behavior changes.
+For changes to parsing or installation, add regression coverage. CI runs on Linux and macOS, and runs the hint and installation tests on Zsh 5.3.1, the oldest supported version. Update the README and changelog when user-visible behavior changes.
 
 For autosuggestions compatibility, check out `zsh-users/zsh-autosuggestions` at `v0.7.1`, then run the interactive test with `--autosuggestions /path/to/zsh-autosuggestions.zsh`. Repeat with `--plugin-first` to cover both load orders. These tests check idle display state after asynchronous responses, history matches, and arrow-key acceptance.

@@ -35,13 +35,15 @@ sh install.sh
 
 The install directory must be absolute and cannot contain single quotes or newlines. Use the same overrides for updates and uninstall.
 
-For manual installation or an existing plugin manager, source the file directly from your checkout:
+With a plugin manager, add the repository the way you add any other plugin, for example `antidote` (`aaljoudi/ghost-args` in `.zsh_plugins.txt`), `zinit light aaljoudi/ghost-args`, or a clone into `$ZSH_CUSTOM/plugins/ghost-args` plus `ghost-args` in Oh My Zsh's `plugins=(...)`. These load `ghost-args.plugin.zsh`.
+
+For manual installation, source the file directly from your checkout:
 
 ```zsh
 source '/absolute/path/to/ghost-args/script-arg-hints.zsh'
 ```
 
-Choose either manual loading or the installer. Re-sourcing is supported.
+Choose one of a plugin manager, manual loading, or the installer. Re-sourcing is supported.
 
 ## Uninstall without a download
 
@@ -61,6 +63,7 @@ To remove a quick installation offline, delete the `# >>> ghost-args >>>` throug
 - Hints appear only at the end of the command line, for readable executable files.
 - Quoted arguments count as one value; quoted executable paths may contain spaces.
 - Commands on `PATH`, `~/` paths, leading environment assignments, and common redirections are supported.
+- The prefixes `sudo`, `doas`, `env`, `command`, `exec`, `nohup`, `nice`, `time`, `noglob`, and `nocorrect` are skipped, along with their options. Options that take a separate value, such as `sudo -u user`, are not modeled.
 - In a pipeline or `&&`/`||` list, hints follow the simple command at the cursor.
 - Arguments advance as soon as you begin typing a value. Hints do not validate values or make arguments required.
 - Usage metadata is positional: each whitespace-separated word after the documented command counts as an argument. Options, optional groups, variadic arguments, shell functions, aliases, interpreter prefixes such as `python script.py`, and full shell grammar are not modeled.
@@ -69,7 +72,7 @@ To remove a quick installation offline, delete the `# >>> ghost-args >>>` throug
 
 ## Troubleshooting
 
-**No hints:** start a new Zsh session, confirm the plugin source line is present in your active `.zshrc`, run `chmod +x` on your script, and check that the usage comment is exactly on line 2 and names the same script. A script without usage metadata intentionally shows no hint.
+**No hints:** run `ghost-args-check ./your-script`. It prints the hint the script would get, or the reason it gets none (missing file, not executable, no usage comment on line 2, or a comment naming a different script). If the command is not found, start a new Zsh session and confirm the plugin source line is in your active `.zshrc`.
 
 **Hints disappear:** move the cursor to the end of the line. After updating, start a new session with `exec zsh` to reload the plugin.
 

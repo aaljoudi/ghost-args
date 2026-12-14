@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Show hints after command prefixes such as `sudo`, `env`, `nohup`, and `time`.
+- Add `ghost-args-check <command>` to explain the hint a script gets, or why it gets none.
+- Add `ghost-args.plugin.zsh` so Oh My Zsh, antidote, zinit, and other plugin managers can load Ghost Args directly.
+- Test the minimum supported version, Zsh 5.3.1, in CI.
+
 ## 0.1.0
 
 - Show positional argument hints from an executable script's second-line usage comment.

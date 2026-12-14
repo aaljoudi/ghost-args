@@ -39,11 +39,11 @@ printf '%s, %s!\n' "$2" "$1"
 
 Save as `greet`, run `chmod +x greet`, then type `./greet` in Zsh. The remaining arguments appear automatically—no configuration needed.
 
-Works with quoted paths, commands on `PATH`, pipelines, and common redirections. Hints are positional; they do not validate options or values.
+Works with quoted paths, commands on `PATH`, prefixes like `sudo` and `env`, pipelines, and common redirections. Hints are positional; they do not validate options or values.
 
 ## 🎨 Make it yours
 
-Add this **before** the plugin's source block in `.zshrc`:
+Using a plugin manager? Point it at this repository; it loads `ghost-args.plugin.zsh`. To change the hint color, add this **before** the plugin loads in `.zshrc`:
 
 ```zsh
 SCRIPT_ARG_HINT_STYLE='fg=cyan'  # default: fg=8 (gray)
@@ -56,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/aaljoudi/ghost-args/v0.1.0/install.
 exec zsh
 ```
 
-**No hints?** Check that you're in Zsh, the script is executable, and line 2 names the same script. Keep the cursor at the end. Usage hints appear automatically, including with `zsh-autosuggestions`.
+**No hints?** Run `ghost-args-check ./your-script` to see why. Keep the cursor at the end of the line. Usage hints appear automatically, including with `zsh-autosuggestions`.
 
 ---
 
